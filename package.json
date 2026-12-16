@@ -1,0 +1,21 @@
+{
+  "name": "eventhub",
+  "version": "1.0.0",
+  "description": "Application web locale de centralisation des événements scolaires et de gestion des inscriptions avec jauge et file d'attente automatique.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "eventhub",
+    "events",
+    "express",
+    "exam-lab"
+  ],
+  "author": "GABNER Jean Baptiste Junior, JOSEPH Hans Adoni, DUGUERRE Ridge Evard Zarvens, LOUISSAINT Carl Constant",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

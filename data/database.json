@@ -1,0 +1,44 @@
+{
+  "events": [
+    {
+      "id": 1,
+      "title": "Journée Créole",
+      "description": "Une journée de découverte de la cuisine, de la musique et des traditions créoles.",
+      "date": "2027-01-24",
+      "time": "09:00",
+      "location": "Cour principale",
+      "category": "Grands Événements",
+      "capacity": 2
+    },
+    {
+      "id": 2,
+      "title": "Tournoi de Basket",
+      "description": "Un tournoi amical ouvert aux équipes d'élèves et de professeurs.",
+      "date": "2027-02-14",
+      "time": "14:00",
+      "location": "Gymnase municipal",
+      "category": "Sport",
+      "capacity": null
+    },
+    {
+      "id": 3,
+      "title": "Atelier Théâtre",
+      "description": "Un atelier d'initiation au jeu scénique pour tous les niveaux.",
+      "date": "2027-03-06",
+      "time": "15:30",
+      "location": "Salle des fêtes",
+      "category": "Culture/Théâtre",
+      "capacity": 20
+    }
+  ],
+  "registrations": [
+    {
+      "id": 3,
+      "eventId": 1,
+      "name": "Participant de démonstration",
+      "email": "demo@example.test",
+      "status": "confirmed",
+      "createdAt": "2026-12-16T05:42:50.315Z"
+    }
+  ]
+}

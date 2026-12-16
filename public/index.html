@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EventHub — Agenda &amp; Inscriptions de l'établissement</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body class="app-body">
+    <header class="app-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">EH</div>
+          <div>
+            <h1 class="brand-title">EventHub</h1>
+            <p class="brand-subtitle">Agenda centralisé &amp; inscriptions en 1 clic</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="open-create-btn" class="btn btn-primary">
+            + Créer un événement
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section class="toolbar" aria-label="Recherche et filtres">
+        <div class="search-box">
+          <label for="search-input" class="visually-hidden">Rechercher un événement</label>
+          <input
+            type="search"
+            id="search-input"
+            class="input search-input"
+            placeholder="Rechercher par titre, lieu ou mot-clé..."
+            autocomplete="off"
+          >
+        </div>
+
+        <div id="category-filters" class="category-filters" role="group" aria-label="Filtrer par catégorie">
+          <button type="button" class="filter-chip is-active" data-category="">Tous</button>
+          <button type="button" class="filter-chip" data-category="Grands Événements">Grands Événements</button>
+          <button type="button" class="filter-chip" data-category="Culture/Théâtre">Culture/Théâtre</button>
+          <button type="button" class="filter-chip" data-category="Sport">Sport</button>
+          <button type="button" class="filter-chip" data-category="Vie de l'école">Vie de l'école</button>
+        </div>
+
+        <p id="results-summary" class="results-summary" aria-live="polite"></p>
+      </section>
+
+      <section aria-label="Liste des événements">
+        <div id="events-grid" class="events-grid"></div>
+        <div id="empty-state" class="empty-state" hidden>
+          <p class="empty-title">Aucun événement trouvé</p>
+          <p class="empty-text">Essayez un autre mot-clé, changez de catégorie ou créez un nouvel événement.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast de notification -->
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Modale : Inscription / Désinscription participant -->
+    <dialog id="register-dialog" class="modal" closedby="any" aria-labelledby="register-dialog-title">
+      <div class="modal-header">
+        <h1 id="register-dialog-title" class="modal-title">S'inscrire à l'événement</h1>
+        <button type="button" class="btn-icon" data-close-dialog="register-dialog" aria-label="Fermer">✕</button>
+      </div>
+      <p id="register-event-summary" class="modal-subtitle"></p>
+      <p id="register-waitlist-notice" class="notice-warning" hidden>
+        Cet événement a atteint sa jauge maximale. Votre inscription sera placée en file d'attente automatique.
+      </p>
+
+      <form id="register-form" class="modal-form" novalidate>
+        <input type="hidden" id="register-event-id">
+        <input type="hidden" id="register-mode" value="register">
+
+        <div id="register-name-group" class="field">
+          <label for="participant-name">Nom complet</label>
+          <span id="participant-name-hint" class="hint">Ex : Alice Martin</span>
+          <input
+            type="text"
+            id="participant-name"
+            name="name"
+            class="input"
+            required
+            autocomplete="name"
+            aria-describedby="participant-name-hint"
+            data-error="participant-name-error"
+            autofocus
+          >
+          <div id="participant-name-error" class="error-msg">
+            <span role="img" aria-label="Erreur">❌</span> Veuillez saisir votre nom complet.
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="participant-email">Adresse e-mail</label>
+          <span id="participant-email-hint" class="hint">Format : prenom.nom@ecole.fr</span>
+          <input
+            type="email"
+            id="participant-email"
+            name="email"
+            class="input"
+            required
+            autocomplete="email"
+            aria-describedby="participant-email-hint"
+            data-error="participant-email-error"
+          >
+          <div id="participant-email-error" class="error-msg">
+            <span role="img" aria-label="Erreur">❌</span> Saisissez une adresse e-mail valide (ex : alice@ecole.fr).
+          </div>
+        </div>
+
+        <p id="register-server-error" class="server-error" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close-dialog="register-dialog">Annuler</button>
+          <button type="submit" id="register-submit-btn" class="btn btn-primary">Confirmer l'inscription</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Modale : Créer / Modifier un événement (Organisateur) -->
+    <dialog id="event-dialog" class="modal modal-lg" aria-labelledby="event-dialog-title">
+      <div class="modal-header">
+        <h1 id="event-dialog-title" class="modal-title">Créer un événement</h1>
+        <button type="button" class="btn-icon" data-close-dialog="event-dialog" aria-label="Fermer">✕</button>
+      </div>
+
+      <form id="event-form" class="modal-form" novalidate>
+        <input type="hidden" id="event-id">
+
+        <div class="form-grid">
+          <div class="field form-span-2">
+            <label for="event-title">Titre de l'événement</label>
+            <input
+              type="text"
+              id="event-title"
+              name="title"
+              class="input"
+              required
+              data-error="event-title-error"
+              autofocus
+            >
+            <div id="event-title-error" class="error-msg">
+              <span role="img" aria-label="Erreur">❌</span> Le titre est obligatoire.
+            </div>
+          </div>
+
+          <div class="field form-span-2">
+            <label for="event-description">Description</label>
+            <textarea
+              id="event-description"
+              name="description"
+              class="input textarea"
+              rows="3"
+              required
+              data-error="event-description-error"
+            ></textarea>
+            <div id="event-description-error" class="error-msg">
+              <span role="img" aria-label="Erreur">❌</span> La description est obligatoire.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="event-date">Date</label>
+            <input
+              type="date"
+              id="event-date"
+              name="date"
+              class="input"
+              required
+              data-error="event-date-error"
+            >
+            <div id="event-date-error" class="error-msg">
+              <span role="img" aria-label="Erreur">❌</span> Choisissez une date valide.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="event-time">Heure</label>
+            <input
+              type="time"
+              id="event-time"
+              name="time"
+              class="input"
+              required
+              data-error="event-time-error"
+            >
+            <div id="event-time-error" class="error-msg">
+              <span role="img" aria-label="Erreur">❌</span> Choisissez une heure valide.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="event-location">Lieu</label>
+            <input
+              type="text"
+              id="event-location"
+              name="location"
+              class="input"
+              placeholder="Ex : Cour principale, Gymnase..."
+              required
+              data-error="event-location-error"
+            >
+            <div id="event-location-error" class="error-msg">
+              <span role="img" aria-label="Erreur">❌</span> Le lieu est obligatoire.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="event-category">Catégorie</label>
+            <select
+              id="event-category"
+              name="category"
+              class="input"
+              required
+              data-error="event-category-error"
+            >
+              <option value="">-- Sélectionner --</option>
+              <option value="Grands Événements">Grands Événements</option>
+              <option value="Culture/Théâtre">Culture/Théâtre</option>
+              <option value="Sport">Sport</option>
+              <option value="Vie de l'école">Vie de l'école</option>
+            </select>
+            <div id="event-category-error" class="error-msg">
+              <span role="img" aria-label="Erreur">❌</span> Sélectionnez une catégorie.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="event-capacity">Jauge maximale</label>
+            <span id="event-capacity-hint" class="hint">Laissez vide pour une jauge illimitée</span>
+            <input
+              type="number"
+              id="event-capacity"
+              name="capacity"
+              class="input"
+              min="1"
+              step="1"
+              placeholder="Illimité"
+              aria-describedby="event-capacity-hint"
+              data-error="event-capacity-error"
+            >
+            <div id="event-capacity-error" class="error-msg">
+              <span role="img" aria-label="Erreur">❌</span> Entrez un entier positif (&ge; 1) ou laissez vide.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="event-org-code">Code organisateur</label>
+            <span id="event-org-hint" class="hint">Code de démo : EVENT2027</span>
+            <input
+              type="password"
+              id="event-org-code"
+              name="organizerCode"
+              class="input"
+              required
+              aria-describedby="event-org-hint"
+              data-error="event-org-code-error"
+            >
+            <div id="event-org-code-error" class="error-msg">
+              <span role="img" aria-label="Erreur">❌</span> Le code organisateur est obligatoire.
+            </div>
+          </div>
+        </div>
+
+        <p id="event-server-error" class="server-error" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close-dialog="event-dialog">Annuler</button>
+          <button type="submit" id="event-submit-btn" class="btn btn-primary">Publier l'événement</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Modale : Confirmation de suppression (Organisateur) -->
+    <dialog id="delete-dialog" class="modal" aria-labelledby="delete-dialog-title">
+      <div class="modal-header">
+        <h1 id="delete-dialog-title" class="modal-title">Supprimer l'événement ?</h1>
+        <button type="button" class="btn-icon" data-close-dialog="delete-dialog" aria-label="Fermer">✕</button>
+      </div>
+      <p id="delete-event-summary" class="modal-subtitle"></p>
+
+      <form id="delete-form" class="modal-form" novalidate>
+        <input type="hidden" id="delete-event-id">
+        <div class="field">
+          <label for="delete-org-code">Code organisateur</label>
+          <span id="delete-org-hint" class="hint">Code de démo : EVENT2027</span>
+          <input
+            type="password"
+            id="delete-org-code"
+            name="organizerCode"
+            class="input"
+            required
+            aria-describedby="delete-org-hint"
+            data-error="delete-org-code-error"
+          >
+          <div id="delete-org-code-error" class="error-msg">
+            <span role="img" aria-label="Erreur">❌</span> Le code organisateur est requis pour supprimer.
+          </div>
+        </div>
+
+        <p id="delete-server-error" class="server-error" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close-dialog="delete-dialog" autofocus>Annuler</button>
+          <button type="submit" class="btn btn-danger">Supprimer définitivement</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Modale : Liste des inscrits & Export CSV (Organisateur) -->
+    <dialog id="registrations-dialog" class="modal modal-lg" closedby="any" aria-labelledby="registrations-dialog-title">
+      <div class="modal-header">
+        <h1 id="registrations-dialog-title" class="modal-title">Liste des inscrits</h1>
+        <button type="button" class="btn-icon" data-close-dialog="registrations-dialog" aria-label="Fermer">✕</button>
+      </div>
+      <p id="registrations-event-summary" class="modal-subtitle"></p>
+
+      <form id="registrations-auth-form" class="inline-auth-form" novalidate>
+        <input type="hidden" id="registrations-event-id">
+        <div class="field inline-field">
+          <label for="registrations-org-code">Code organisateur</label>
+          <input
+            type="password"
+            id="registrations-org-code"
+            class="input"
+            placeholder="Code (EVENT2027)"
+            required
+            data-error="registrations-org-error"
+            autofocus
+          >
+          <div id="registrations-org-error" class="error-msg">
+            <span role="img" aria-label="Erreur">❌</span> Saisissez le code organisateur.
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Afficher</button>
+      </form>
+
+      <p id="registrations-server-error" class="server-error" hidden></p>
+
+      <div id="registrations-content" class="registrations-content" hidden>
+        <div class="registrations-toolbar">
+          <span id="registrations-stats" class="registrations-stats"></span>
+          <button type="button" id="export-csv-btn" class="btn btn-secondary">Télécharger CSV</button>
+        </div>
+        <div class="table-wrapper">
+          <table class="registrations-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Nom</th>
+                <th>E-mail</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody id="registrations-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="registrations-dialog">Fermer</button>
+      </div>
+    </dialog>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
